@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAVE 与 WKflow 文献调研｜从压力波形定位和预测 DN</title>
+<style>
+:root{color-scheme:light;color:#172c36;background:#f3f5f4;font-family:"Source Sans 3","Microsoft YaHei UI","Microsoft YaHei",sans-serif;line-height:1.8}
+*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;background:white;padding:44px clamp(20px,5vw,68px) 60px}header{border-top:5px solid #15615d;padding-top:14px}h1,h2,h3{line-height:1.4;color:#173e42}h1{font-size:clamp(26px,4vw,38px);margin:8px 0 16px}h2{font-size:24px;margin:38px 0 14px;border-top:1px solid #c5d5d3;padding-top:16px}h3{font-size:18px;margin:23px 0 6px}p,ol,ul{margin:9px 0}li+li{margin-top:7px}a{color:#135b79;text-underline-offset:3px}nav{display:flex;gap:6px 20px;flex-wrap:wrap;margin:18px 0;font-size:.94em}.meta,.source{color:#475c61;font-size:.9em}.lead{font-size:1.1em}.eq{background:#edf5f3;border-left:3px solid #40847a;padding:10px 14px;margin:10px 0;line-height:1.75;overflow-wrap:anywhere;font-family:"Cambria Math","Microsoft YaHei UI",sans-serif}table{border-collapse:collapse;width:100%;font-size:.94em;margin:14px 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid #cfdbda;padding:8px 10px}th{background:#e9f1ef;color:#1b4549}small{font-size:.89em}code{overflow-wrap:anywhere}sub,sup{line-height:0}.scroll{overflow-x:auto}@media print{:root{background:white;font-size:10pt}main{max-width:none;padding:0}nav{display:none}h2,h3{break-after:avoid}tr,.eq{break-inside:avoid}a{color:inherit}}@media(max-width:600px){main{padding-inline:16px}td,th{padding:5px}h2{font-size:21px}}
+</style>
+</head>
+<body><main>
+<header><p class="meta">技术调研　·　2026 年 12 月 1 日</p>
+<h1>从主动脉压力波形定位和提前预测 DN</h1>
+<p class="lead">Hoeksel 和 Donelli 的论文给出了两条可分别检验的规则。收缩期估算流量转负后的第一个谷底可用于定位重搏切迹（DN）。在谷底出现以前，估算流量从本搏峰值下降到预设比例时，可以发出提前标记。针对这两个时间点，公开研究允许先用线性模型和固定的文献参数起步。</p>
+<p>WKflow 与上述方法共享压力到流量的模型基础，并增加了估算绝对血流量及每搏输出量所需的非线性参数和逐搏外周阻力更新。对当前 DN 目标，最值得先确定的是压力测点、可独立判读的参照，以及算法真正发出标记的时间。</p></header>
+<nav aria-label="目录"><a href="#followup">新增研究与改进顺序</a><a href="#comparison">保留的对照</a><a href="#sources">原文与获取状态</a><a href="#detect">DN 检测</a><a href="#predict">本搏预测</a><a href="#wk">WKflow</a><a href="#limits">IABP 与时间基准</a><a href="#discussion">早期复现讨论</a></nav>
+
+<section id="sources"><h2>原文与获取状态</h2>
+<p>下表区分已阅读的正文与已保存的 PDF。在线版保留了正文定位入口，部分站点可读正文，但本次下载未取得可校验的 PDF。1993 年论文按约定留待补充。</p>
+<div class="scroll"><table><thead><tr><th>来源</th><th>原文及本次获取状态</th><th>对本项目的作用</th></tr></thead><tbody>
+<tr id="s84"><td>Langewouters 等，1984</td><td>已读大学馆藏全文，425–435 页。<a href="https://dspace.library.uu.nl/bitstream/handle/1874/25204/wesseling_84_the%20static%20elastic%20properties%20of%2045%20human.pdf">馆藏 PDF</a> · <a href="https://www.sciencedirect.com/science/article/pii/0021929084900344">期刊记录</a></td><td>离体主动脉的压力–面积关系及局部弹性。</td></tr>
+<tr id="s93"><td>Wesseling 等，1993</td><td>仅核对作者摘要及馆藏记录，全文待补。<a href="https://resolver.tno.nl/uuid:7a5a3c5a-7649-496f-bdaf-f08d81e76c2f">TNO 馆藏</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/8335593/">摘要</a></td><td>非线性三元模型的早期人体研究。逐式实现暂缓归因。</td></tr>
+<tr id="s95"><td>Wesseling，US5400793A</td><td>已读说明书、实施例及权利要求。<a href="文献原文/1995_US5400793A.pdf">本地 PDF</a> · <a href="https://patents.google.com/patent/US5400793A/en">专利正文</a></td><td>压力–面积参数、阻抗、外周阻力及 SV/CO 算法的具体实施例。</td></tr>
+<tr id="s97"><td>Hoeksel 等，1997</td><td>已读 309–316 页，重点见 311 页式（1）至（4）及伪代码。<a href="https://pure.tue.nl/ws/files/1517088/Metis123354.pdf">馆藏 PDF</a> · <a href="https://www.academia.edu/17239836/Detection_of_dicrotic_notch_in_arterial_pressure_signals">原文转录</a></td><td>流量负谷检测、双线性变换、搏间参数更新与失败例。</td></tr>
+<tr id="s02"><td>Donelli 等，2002</td><td>已读 181–185 页的正文转录，含图注及表 1–3。数字与期刊摘要交叉核对。<a href="https://www.academia.edu/95895035/Performance_of_a_Real_Time_Dicrotic_Notch_Detection_and_Prediction_Algorithm_in_Arrhythmic_Human_Aortic_Pressure_Signals">原文转录</a> · <a href="https://link.springer.com/article/10.1023/A%3A1020737232676">期刊记录</a></td><td>本搏下降段的三个预测比例，以及低脉压时的漏检机制。</td></tr>
+<tr id="s05"><td>Schreuder 等，2005</td><td>已读 1017–1022 页，含比较方法、表 1–2 及文后讨论。<a href="https://www.annalsthoracicsurgery.org/article/S0003497504016418/pdf">期刊 PDF</a> · <a href="https://www.academia.edu/6140650/Automatic_Intraaortic_Balloon_Pump_Timing_Using_an_Intrabeat_Dicrotic_Notch_Prediction_Algorithm">备用阅读入口</a></td><td>将预测标记接入研究用 ACAT-I 平台后的充气时机评价。</td></tr>
+<tr id="s19"><td>Jansen 等，2019 在线发表，2020 卷期</td><td>已读 233–243 页，重点见 §2.2、图 1、表 2 和研究限制。<a href="文献原文/2019_Jansen.pdf">本地 PDF</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7080671/">PMC 全文</a></td><td>IABP 条件下的逐搏 SV、外周阻力辨识和舒张期增压处理。</td></tr>
+</tbody></table></div>
+<p><strong>补充资料。</strong>Hoeksel、Schreuder 等的另一专利族直接描述了从压力推算流量，使用负谷或过零点确定心动周期特征，并给出了三点判谷的例子。该族追溯到 1995 年荷兰优先权，比指定的 SV/CO 专利更直接对应 DN 检测。Teleflex 的产品资料将 WAVE 列为与 FiberOptix 配合的专有搏内定时软件，并引用早期检测、预测研究。这些材料支持技术沿革；已查公开资料尚不足以逐项还原某版商业固件的状态机、参数切换和故障回退。<a href="文献原文/2006_US7090644B2.pdf">DN 专利本地 PDF</a> · <a href="https://patents.google.com/patent/US7090644B2/en">US7090644B2</a> · <a href="https://www.teleflex.com/anz/en/product-areas/interventional/cardiac-assist/autocat-2-series-iabp/index.html">Teleflex AutoCAT2WAVE</a> · <a href="https://www.teleflex.com/usa/en/product-areas/interventional/mechanical-circulatory-support/ac3-optimus-iabp/AC3-Optimus-Clinical-Brochure-MC-002341-r0.2.pdf">AC3 资料及引用</a></p>
+</section>
+
+<section id="detect"><h2>DN 检测如何从压力得到负谷</h2>
+<h3>1997 年公开的模型和判定</h3>
+<p>记主动脉压力为 P<sub>a</sub>，顺应性元件内的压力为 P<sub>w</sub>，估算的主动脉入口流量为 q。近端特征阻抗 Z₀（原文 R<sub>ao</sub>）与下游的并联支路串联。进入支路的血流一部分通过外周阻力 R<sub>p</sub>，一部分改变顺应性 C<sub>w</sub> 中的储血量。沿用论文的压力零点，固定参数时有</p>
+<div class="eq">P<sub>a</sub> − P<sub>w</sub> = Z₀ q<br>q = P<sub>w</sub>/R<sub>p</sub> + C<sub>w</sub> dP<sub>w</sub>/dt<br>(1 + Z₀/R<sub>p</sub>) q + Z₀ C<sub>w</sub> dq/dt = P<sub>a</sub>/R<sub>p</sub> + C<sub>w</sub> dP<sub>a</sub>/dt</div>
+<p>算法先识别收缩上升支，再寻找 q 转负后的第一个局部极小值。过零时刻早于负谷。原文以该谷底作为瓣关闭的模型标志，最后将时间标回压力波形。这让下降压力上不明显的折点变成可搜索的流量特征。论文的伪代码同时要求负值和局部最小，这个限定在有反射波时很重要。<a href="#s97">Hoeksel，式（1）至（4）及图 3</a></p>
+<div class="scroll"><table><thead><tr><th>公开参数或处理</th><th>出处与适用范围</th></tr></thead><tbody>
+<tr><td>Z₀ = 0.061 mmHg·s/mL，C<sub>w</sub> = 1.99 mL/mmHg</td><td>1997 年人桡动脉试验的线性参数，乘积约 0.12 s。犬实验另用 0.162 和 0.361。2002、2005 年均说明采用固定阻抗及顺应性，未逐项重列设备常数。</td></tr>
+<tr><td>R<sub>p,n+1</sub> = R<sub>p,n</sub> + γ q<sub>ED,n</sub></td><td>1997 年式（4）。取舒张末估算流量作反馈，使其趋向零。γ = 0.04 mmHg·s²/mL²。增益与流量单位有关，不能直接用于任意单位的归一化流量。</td></tr>
+<tr><td>上升幅度 &gt; 15 mmHg，三阶 Butterworth 低通 15 Hz</td><td>1997 年搏起点识别用前一局部低点至当前高点的压力差。论文离线分析先滤波，人体桡动脉信号采样 100 Hz，犬实验 200 Hz；后者对参照流量也施加同型滤波以匹配延迟。</td></tr>
+<tr><td>前一搏脉压的 15%</td><td>2002、2005 年 ACAT-I 平台的上升支有效性门限。弱早搏可在进入 DN 搜索前被漏掉。这个相对门限与 1997 年的 15 mmHg 分属不同研究。</td></tr>
+</tbody></table></div>
+<p class="source">参数出处　<a href="#s97">1997 年，311–314 页</a> · <a href="#s02">2002 年，方法及表 3</a> · <a href="#s05">2005 年，研究平台和测量方法</a></p>
+<h3>从公开方程推导因果递推</h3>
+<p>原文指定双线性变换。以下系数是由式（3）整理出的等价形式，适用于一个递推步内取固定参数的线性模型。令采样周期 h 以秒计，a = 1 + Z₀/R<sub>p</sub>，b = 2Z₀C<sub>w</sub>/h，c = 1/R<sub>p</sub>，d = 2C<sub>w</sub>/h，则</p>
+<div class="eq">q[k] = {(c+d)P<sub>a</sub>[k] + (c−d)P<sub>a</sub>[k−1] − (a−b)q[k−1]} / (a+b)</div>
+<p>每个样本只用当前压力和上一步状态，运算量固定。若 Z₀ 随压力改变，直接把新 Z₀ 填进常系数微分式会遗漏 d(Z₀q)/dt 的乘积项。非线性版本应从储血量或顺应性压力的守恒式出发。初始状态、数字滤波的时延及跨搏更新时刻也会影响启动阶段。<a href="#s97">推导依据</a> · <a href="#s95">储血量状态的专利描述</a></p>
+<p><strong>检测证据。</strong>7 只犬、86 搏的射血持续时间差为 −0.6 ± 5.4 ms，单独比较射血末端的时间差为 5.8 ± 4.6 ms。人体结果来自 50 位患者各 6 s 的桡动脉片段，按医生认可该片段全部搏的定位计，线性模型为 49/50，非线性模型为 48/50。论文把短片段最多重复回放十次以使 R<sub>p</sub> 收敛；首次实时接入时的冷启动表现仍需单独评估。<a href="#s97">1997 年，312–315 页</a></p>
+</section>
+
+<section id="predict"><h2>本搏提前预测能提前多久</h2>
+<p>Donelli 等回放 12 位患者的主动脉弓压力记录，原始采样为 250 Hz。算法以本搏估算流量峰值 q<sub>pk</sub> 为基准，在下降支穿越 αq<sub>pk</sub> 时发出标记。论文图 1 量的是“穿越标记到估算流量谷底”的时间。对同一搏，40% 一般先于 20%，0% 是过零点，三个都是谷底前的候选事件。<a href="#s02">2002 年，图 1 及表 3</a></p>
+<div class="scroll"><table><thead><tr><th>下降阈值 α</th><th>严重心律失常，12 人</th><th>规则节律子集，5 人</th></tr></thead><tbody>
+<tr><td>40%</td><td>68 ± 14 ms</td><td>59 ± 6.4 ms</td></tr><tr><td>20%</td><td>55 ± 12 ms</td><td>46 ± 4.4 ms</td></tr><tr><td>0%</td><td>43 ± 8 ms</td><td>35 ± 4 ms</td></tr></tbody></table></div>
+<p>这些是作者报告的均值和标准差，不能给出新一搏必然拥有的提前量。特别是规则节律的 20% 值，2002 年结果段及表 3 对应 <strong>46 ± 4.4 ms</strong>，讨论段的措辞和 2005 年方法段出现 <strong>55 ± 4.4 ms</strong>。表中保留 2002 年结果口径。该研究在 462 个候选搏中检出 453 个 DN（98.1%），报告未观察到假阳性；提前量以论文自身定义的流量特征作参照。<a href="#s02">2002 年，结果与讨论</a> · <a href="#s05">2005 年，Dicrotic Notch Prediction</a></p>
+<p>Schreuder 等用 20% 预测标记控制研究平台的充气。27 位患者中，22 位可在规则节律、1∶4 辅助时比较“未辅助搏收缩压峰至切迹”与“辅助搏收缩压峰至球囊引起的压力上升”。两段间隔相差 <strong>0.6 ± 5 ms</strong>，范围 −11 至 +12 ms。另有 17 位患者的严重心律失常片段在 1∶1 下获得 318/320 搏辅助。前一结果包含设备和气动链路，后一结果统计获辅助的搏数；两者都没有直接测出同一辅助搏的独立关瓣误差。<a href="#s05">2005 年，表 1、表 2</a></p>
+<p><strong>复现含义。</strong>若只要求发出“DN 将至”的提示，阈值穿越已给出候选输出。若要求同时给出预计时间戳，就必须另行定义预测提前量。两种输出应分开记录。实现本搏峰值时只能用截至当前样本已见到的峰；若在完整心搏中取最大值，舒张期球囊增压或第二个峰会把未来信息引入预测。</p>
+</section>
+
+<section id="wk"><h2>WKflow 如何辨识参数并估算 SV</h2>
+<h3>压力相关的阻抗和顺应性</h3>
+<p>1984 年研究对 45 段胸主动脉和 20 段腹主动脉做离体加压实验，给出三参数压力–面积关系。A<sub>m</sub> 是渐近最大面积，p₀ 是顺应性最大的压力，p₁ 控制曲线宽度。求导得到局部面积顺应性 C<sub>A</sub>；按专利的均匀等效长度 ℓ 和血液密度 ρ，可计算总顺应性 C<sub>w</sub> 与特征阻抗 Z₀。涉及 ρ 的等式需将压力、长度和面积统一到一致单位。</p>
+<div class="eq">u = (p−p₀)/p₁<br>A(p) = A<sub>m</sub> [½ + arctan(u)/π]<br>C<sub>A</sub>(p) = dA/dp = A<sub>m</sub> / [πp₁(1+u²)]<br>C<sub>w</sub>(p) = ℓ C<sub>A</sub>(p)　　 Z₀(p) = √[ρ / (A(p) C<sub>A</sub>(p))]</div>
+<p>专利第 7 栏以年龄 n（岁）给出女性 A<sub>m</sub> = 4.12 cm²、p₀ = 72 − 0.89n，男性 A<sub>m</sub> = 5.62 cm²、p₀ = 76 − 0.89n。两列均给出 p₁ = 57 − 0.44n，压力为 mmHg。专利示例另给成人 ℓ 约 60 cm、优选采样间隔 10 ms，并列出舒张末切线线性化和逐样本非线性更新两个实施方式。2019 年论文说明用年龄、性别和压力估计，但未逐项确认采用这张系数表或这些采样设置。<a href="#s84">1984 年原始测量</a> · <a href="#s95">专利图 3 及第 5–7 栏</a> · <a href="#s19">WKflow §2.2</a></p>
+<h3>三种外周阻力更新各有观测依据</h3>
+<div class="scroll"><table><thead><tr><th>来源</th><th>用什么更新 R<sub>p</sub></th><th>何时得到结果</th></tr></thead><tbody>
+<tr><td>US5400793A</td><td>用平均主动脉压除以平均流量，平滑该比值。单位须一致，例如均流取 mL/s。流量又依赖当前的阻力估计。</td><td>本搏得到的新阻力用于随后一搏。</td></tr>
+<tr><td>Hoeksel 1997</td><td>以舒张末估算流量偏离零的程度作逐搏反馈，更新式见前文。</td><td>识别新上升支后，已有上一舒张末样本。</td></tr>
+<tr><td>Jansen 2019</td><td>用前搏 R<sub>p</sub> 反算流量，按无主动脉瓣返流假设把舒张期入口流量置零，再用该流量正向计算压力。调整 R<sub>p</sub>，使本搏末模拟压力与实测压力的差最小；优化排除球囊增压段。</td><td>使用本搏的舒张末压力。本搏优化结果在预测本搏 DN 时尚不可得。</td></tr>
+</tbody></table></div>
+<p>WKflow 在优化后取估算流量峰后的首个局部极小定位 DN，从压力陡升前的最后一个低点积分到 DN 得 SV。若 SV 用 mL、HR 用次/min，CO（L/min）= SV × HR / 1000。作者给出外周阻力变化的典型时间常数约 10 s。正文给出了优化目标和流程；初次如何划定舒张期、优化器类型、初始 R<sub>p</sub>、搜索边界、停止准则与异常搏处理没有形成唯一可执行的规格。采用某种求根法、边界或初值属于自行补充的工程决定。<a href="#s19">2019 年 §2.2、图 1 及讨论</a></p>
+<p>研究涉及 12 位低射血分数手术患者和 198 对逐搏 SV，参照来自经热稀释校准的左室电导容积测量。在 1∶2 辅助时，未校准 WKflow 与参照的差按作者口径为 1.04 ± 3.99 mL，一致性界限 −6.94 至 9.02 mL。论文还报告两段辅助试验因导管摆动噪声排除。该结果的评价对象是 SV；同一批数据并未提供独立逐搏 DN 预测准确率。<a href="#s19">2019 年，结果与限制</a></p>
+<p><strong>由模型可推出的可辨识性限制。</strong>在线性模型中，若令 (Z₀, R<sub>p</sub>, C<sub>w</sub>) 同时变为 (kZ₀, kR<sub>p</sub>, C<sub>w</sub>/k)，k &gt; 0，并保持相同的初始储血压力，同一压力输入将得到 q/k。峰值比例和谷底时间保留，绝对 SV 却发生缩放。因此，仅凭压力特征时间吻合，无法证明流量或 SV 的绝对尺度正确。这个推导解释了为何 DN 目标可以先独立于 SV 校准开展。</p>
+</section>
+
+<section id="limits"><h2>IABP 如何改变可观察的切迹</h2>
+<p>球囊充气给舒张期压力带来第二次上升，放气又改变搏末和下一搏起始的压力。如果逆模型假定所有压力变化都由心室射血造成，舒张增压可能被换算成额外的正流量；若将整搏反算流量积分，就会把球囊移血计入 SV。2019 年原文使用模拟舒张入口零流量、搏末匹配及收缩期积分，并强调球囊定时正确这一前提。若充气提前并与射血末端重叠，舒张期处理无法自动还原已被覆盖的天然切迹。<a href="#s19">WKflow 图 1、讨论与限制</a> · <a href="#s05">2005 年图 1–3</a></p>
+<p>压力测点与传播链路决定“提前”相对于哪个事件。Pantalos 等将主动脉根部高保真记录与同一患者的导管腔、桡动脉记录同步比较，11 位患者的充气相关标志平均分别滞后根部 74 ± 29 ms 和 175 ± 50 ms。这些是特定测量系统的观察值，不能作为本库的固定补偿量。若参照仅为外周压力切迹，结论应写明“相对该测点 DN 的提前量”；要判断相对真实关瓣的时间，还须独立同步参照。<a href="https://onlinelibrary.wiley.com/doi/abs/10.1111/j.1525-1594.2011.01292.x">Pantalos 等，原始研究摘要</a></p>
+</section>
+
+<section id="discussion"><h2>适合下一轮讨论的复现方案</h2>
+<p><strong>建议先检验公开 DN 检测规则，再检验同一逆模型的提前标记。</strong>临床可辨的压力切迹、流量负谷、瓣膜机械关闭和球囊开始充气是不同事件。先约定输出和参照，才能解释一个误差数字。下面是供讨论的工程方案，尚未据此开发或选定验收线。</p>
+<ol>
+<li><strong>先核对样本能回答什么。</strong>已只读确认 <code>W:\DataSampleBase</code> 可达。待讨论后再查主动脉或外周压力通道、传感方式、单位、采样率、时间戳、辅助比例、球囊压或辅助标志，以及是否存在独立关瓣参照。压力切迹被遮挡且没有独立参照的搏保留为“无法判读”。</li>
+<li><strong>冻结文献基线。</strong>第一版候选用 1997 年人体线性参数与原文 R<sub>p</sub> 更新法，保留负谷定位。预测单独输出预先指定的 20% 下降标记，40% 与 0% 仅作同一批记录上的文献对照。事先声明滤波、起始门限、初始条件与有效预热区；不按片段选最佳阈值或循环播放待评估片段来预热。</li>
+<li><strong>记录时间戳和真正可用时刻。</strong>同一时间轴上记录人工或独立参考 t<sub>ref</sub>、候选谷时刻 t<sub>valley</sub>、算法确认时刻 t<sub>confirm</sub>、阈值消息的实际输出时刻 t<sub>emit</sub>。局部谷至少要看到后续回升才能确认。提前量 L = t<sub>ref</sub> − t<sub>emit</sub>，正数才表示提前；检测定位误差为 t<sub>valley</sub> − t<sub>ref</sub>。若另有未来时刻预测值，另计其误差。滤波、分帧、确认及传输延迟算入相应的输出链路。</li>
+<li><strong>保留不成功的搏。</strong>建议按患者或独立记录分组，分开报告可判读率、成功匹配、漏报、误报、拒判及提前量分布。单列冷启动、低脉压早搏、反射波、球囊增压遮挡和导管摆动。盲评人员只看参照信号，保留复核分歧。若只有压力与设备标记，适合先回答“能否定位同测点可见 DN”，并量化无法回答的部分。</li>
+</ol>
+<p>下一轮优先确定一个问题：<strong>样本里哪一路记录能给 DN 一个独立的时间参照？</strong>有可判读压力时能讨论检测；有同步参照和清楚的延迟链路时，才有条件判断搏内标记的实际提前量。开发语言、目标提前毫秒数、验收标准及是否扩展至 WKflow 的 SV/CO，均留待讨论。</p>
+</section>
+<section id="followup"><h2>新增六篇研究对 DN 任务的价值</h2>
+<h3 id="followup-waveforms">逐篇读图与同一压力下的参数对照</h3>
+<p>Jansen 的 WKflow 提供对照起点。图 1 的 A1、B1 叠加实测压力与模型回算压力，A2、B2 给出模型流量。B1 的实测舒张增压峰与模型的无增压曲线分开；外周阻力用舒张末压力约束。作者用独立左室容积评估每搏输出量。项目里的“上一搏末压力匹配”只借用了这一优化目标，用于后续采样点。<a href="文献原文/2019_Jansen.pdf#page=3">原图 1</a></p>
+<div class="scroll"><table><thead><tr><th>研究与图号</th><th>优化对象与实际图像</th><th>DN 证据</th></tr></thead><tbody>
+<tr><td><a href="文献原文/2023_Tricarico_WK3_TEVAR.pdf#page=10">Tricarico，图 8</a></td><td>用总阻力及周期缩放分支的归一化 R₁、R₂、C。图 7 看流量输入得到的压力，图 8 交换输入输出，看实测压力能否还原流量。灰线是个体估计，黑实线是组内实测平均。锁骨下动脉测试组的压力相对误差中位数为 16%，逆算流量为 94%。</td><td>适合检查负谷是否对合理的参数扰动稳定。作者评估的是颈总、锁骨下和椎动脉波形误差。</td></tr>
+<tr><td><a href="文献原文/2023_Saffarpour_Physiowise_DN.pdf#page=29">Saffarpour，图 8、9</a></td><td>输出一条重建压力。第一阶段拟合主射血，第二阶段给短暂回流脉冲开放幅度、时长、相位，使下降段出现凹陷或回升，并利用相位收窄找谷窗口。</td><td>作者与人工压迹 DN 比较，表 2 中 82% 在 ±30 ms。使用三个完整心搏，适用于离线定位。本项目简化 RC 和三腔实现分别保留。</td></tr>
+<tr><td><a href="文献原文/2026_Osman_WPINN_npjDigitalMed.pdf#page=8">Osman，图 6、表 1</a></td><td>用可穿戴生物阻抗和校准的流量代理估计压力。用 WK 方程约束训练，比较常数、逐搏与压力相关参数。图 6a 展示不同人的压力–顺应性曲线。表 1 中最优模型随数据集和 SBP、DBP 或全波形指标而变。</td><td>可借用逐项比较 C(P) 与 Z(P) 的设计；本地确定性 WK 曲线未经过 WPINN 训练。</td></tr>
+<tr><td><a href="文献原文/2020_Kissas_PINN_Cardiovascular.pdf#page=18">Kissas，图 8、11</a></td><td>用 MRI 的速度、截面积和一维传播方程约束不同位置的波形；再用预测的出口压力与流量估计 R、C。图 8 是出口参数误差面，图 11 展示人体测点的面积、速度及预测压力。</td><td>能研究测点间的传播与反射。单测点记录缺少独立的空间和速度约束。</td></tr>
+<tr><td><a href="文献原文/2026_Anagnostopoulos_PINN_InverseBloodFlow.pdf#page=10">Anagnostopoulos，图 2、4、7</a></td><td>用袖带极值、个体先验和周期约束反推一维动脉树。图 4 的色图是压力、速度、截面积随位置和周期相位的变化；图 7 的临床终点是 CO 和中心收缩压。</td><td>能比较个体整周期解。实际单搏的一处早谷或晚谷需要另外的时间参照。</td></tr>
+<tr><td><a href="文献原文/2025_Zhao_PINN_Physiological_Review.pdf#page=9">Zhao，图 5</a></td><td>综述汇总了数据误差、物理方程残差和边界条件进入训练损失的方式。</td><td>可用于设计评价；没有供这一批压力作逐搏比较的作者 DN 输出。</td></tr>
+</tbody></table></div>
+<p><strong>本地参数敏感性实验。</strong>MGH043 六个预定停泵窗，共 32 个完整 R–R，360 Hz，公共 20 Hz 因果低通，无额外预热。固定 333.3 ms 分搏规则及总阻力，停用阻力反馈，保留原 WK 内部 15 Hz 滤波。基准 R₁ = 0.061、R₂ = 1.0 mmHg·s/mL，C = 1.99 mL/mmHg。分别将近端阻力占比 R₁/(R₁+R₂) 或顺应性乘以 0.75、1.25，其余条件固定；每搏的 C 比例也就是归一化顺应性 (R₁+R₂)C/T 的变化比例。区间为本项目选择，未按 DN 点位拟合。</p>
+<figure><img style="width:100%;max-width:800px" src="validation/dn_waveforms/wk_sensitivity_largest_shift.png" alt="同一双峰压力下，近端阻力比例增加后早谷未越过零线，DN 候选移向第二个谷"><figcaption>选取近端阻力占比增加 25% 后，相对基线候选后移最多、且两组在同一 R–R 均只报一点的例子。原基线谷所在样本的估算流量由 −32.4 变为 +6.8 mL/s。DN 改选后一个谷，后移 336.1 ms；本搏 20% 提示只后移 11.1 ms。没有独立关瓣标签。</figcaption></figure>
+<p>五组均有 30 个 R–R 恰报一点、2 个报两点。30 个共同单点区间中，近端阻力占比增加 25% 后，DN 相对基线后移的中位数为 4.2 ms。上图展示较大的换谷效应；另一个固定示例展示同一谷随参数平移的情况。<a href="validation/dn_waveforms/wk_sensitivity.png">固定示例</a> · <a href="validation/dn_waveforms/wk_sensitivity_rr.csv">160 行完整逐搏记录</a> · <a href="plot_wk_sensitivity.py">复算脚本</a></p>
+<h3>前期研究记录与原始比较计划</h3><p>以下保留最初调研和封存时的判断。现行的同窗结果及参数实验见本节上方；涉及旧启泵位点的设想已撤回。</p><p><strong>本轮数据修订。</strong>四个 20260904 启泵 BIN 的充放气时机存疑。下文基于这些位点的旧对照仅作历史存档。当前复现从帧中只读 W84 压力，排除了依赖位点的门控及 PythonWeb 结果。<a href="README.md">当前版本与运行方法</a></p>
+<p><strong>先解决一搏报几个点，再判断报出的点是否更接近真实切迹。</strong>已有停泵对照中，MGH043 的 32 个完整 R–R 区间有 20 个被 20 Hz 输入的线性 WK 报了多个 DN。四个启泵 BIN 中，PythonWeb 带充放气标记仅报 2 个 DN，纯压力 WK 报 298 个。两个数反映了分搏与搜索条件的差异。没有独立 DN 或关瓣标注时，选报点更多、更少或与彼此更接近的一方，都不足以决定优劣。<a href="validation/pythonweb_lp20/beats.csv">停泵逐搏结果</a> · <a href="validation/assisted_lp20/summary.csv">启泵分文件结果</a></p>
+<div class="scroll"><table><thead><tr><th>研究与原文定位</th><th>作者实际使用及验证的内容</th><th>建议保留的对照及适用条件</th></tr></thead><tbody>
+<tr><td><a href="文献原文/2023_Saffarpour_Physiowise_DN.pdf#page=13">Saffarpour 2023 · Physiowise</a><br>§5.3–5.5、§6、表 2</td><td>三搏压力窗。先估计主射血及压力峰谷，再释放短暂回流的幅度、起始时刻与持续时间。以模型给出的回流时刻约束重建压力上的搜索窗。14 只猪、24 段、648 搏、100 Hz，由一位医生标压迹 DN。完整 PW 的平均绝对误差 20 ms，标准差 28 ms，82% 落在 ±30 ms，89% 落在 ±50 ms。PW 主结果使用专门的规则，投票是另一组实验。</td><td><strong>优先作为离线定位对照。</strong>完整三搏模型、论文中原始压力规则、模型增强后的规则可分别比较。第二阶段把回流初始位置设在约 2/3 心动周期，允许模型给出明显凹陷；要保留原压、增强压及人工“不可判读”状态。利用原始压力和既往心搏构建的因果搜索窗应另列为工程变体。<a href="https://doi.org/10.1145/3578556">原文</a></td></tr>
+<tr><td><a href="文献原文/2023_Tricarico_WK3_TEVAR.pdf#page=2">Tricarico 2023 · 动脉弓分支 WK3</a><br>式 1–4、§2.3–2.5、表 2</td><td>10 位 TEVAR 患者，结合超声分支流量与有创压力估计三元参数，测量跨时段。以 R<sub>tot</sub> = R₁ + R₂ = 平均压力 / 平均流量、心动周期 T 计算 R₁/R<sub>tot</sub>、R₂/R<sub>tot</sub>、R<sub>tot</sub>C/T。结果分别针对颈总、锁骨下及椎动脉。</td><td><strong>优先借用参数敏感性分析。</strong>固定压力、分搏和预测比例，单独考察阻力分配与时间常数对 DN 时刻、遗漏与重复的影响。有独立平均流量后再比较绝对参数。本批数据不能把弓分支的群体中位数标为个体主动脉参数。<a href="https://doi.org/10.3389/fbioe.2023.1127855">原文与补充材料</a></td></tr>
+<tr><td><a href="文献原文/2026_Osman_WPINN_npjDigitalMed.pdf#page=5">Osman 2026 · WPINN</a><br>表 1、Methods、Limitations</td><td>以时间、生物阻抗和校准流量估计血压。比较二元与三元模型、恒定/逐搏/压力相关参数。压力相关参数在多项血压指标上有优势，逐数据集、训练集分位设置及 SBP、DBP、全波形分别比较，表 1 中二元和三元各有领先项。作者说明标定所用 Finapres SV 与模型共享部分生理假设。</td><td><strong>保留参数复杂度的逐项比较。</strong>可用常数 C 与 C(P)、固定 Rₚ 与逐搏 Rₚ 分开做确定性对照；原 WPINN 单列为需校准流量的实验。物理残差可作为诊断项；同一条压力反算流量再正算压力，残差小不能核实 DN。<a href="https://github.com/TAMU-ESP/WPINN">作者代码、示例与合成数据</a></td></tr>
+<tr><td><a href="文献原文/2020_Kissas_PINN_Cardiovascular.pdf#page=12">Kissas 2020 · 一维血流 PINN</a><br>§2.8、表 6、8、10</td><td>用稀疏血流速度、血管壁位移或面积等观测约束一维脉搏波传播；训练后用出口预测的压力和流量对 R、C 做自适应网格搜索。考察压力场和出口边界参数。</td><td>保留为<strong>多测点与波传播对照</strong>。有同步几何、流速或多部位数据时，可研究同一搏的根部与外周时间差。从单路压力不能照此独立辨识出口 R、C。<a href="https://github.com/PredictiveIntelligenceLab/1DBloodFlowPINNs">作者代码</a></td></tr>
+<tr><td><a href="文献原文/2026_Anagnostopoulos_PINN_InverseBloodFlow.pdf#page=8">Anagnostopoulos 2026 · 逆血流 PINN</a><br>本地 arXiv v2，§2.3、图 7</td><td>个体化一维动脉树、袖带收缩压和舒张压、心率及几何/僵硬度先验。用周期 Fourier 特征与有界全局参数求解。临床对照终点为 CO 和中心收缩压，两者相关系数分别为 0.847 和 0.951。</td><td>保留为<strong>整周期逆问题对照</strong>。正值或有界参数化可独立借用。固定周期、外加入口脉搏形状及完整周期数据会影响心律不齐时的比较。现有袖带极值或拟合的周期解都不能给本搏 DN 提供毫秒级独立标签。<a href="https://arxiv.org/abs/2604.03221">预印本记录</a></td></tr>
+<tr><td><a href="文献原文/2025_Zhao_PINN_Physiological_Review.pdf#page=19">Zhao 2025 · 生理信号 PINN 综述</a><br>表 2、3、9，§4–6</td><td>归纳多种生理信号的输入、物理损失、训练开销与评价指标，讨论损失权重、局部极小和泛化。综述没有提出一个可针对本项目直接运行的 DN 检测器。</td><td>保留为<strong>评价依据</strong>。未来有训练型方法时，与同输入、同标签、同患者划分的传统解法比较，并记录训练开销、在线计算耗时和所需未来样本。<a href="https://doi.org/10.1088/1361-6579/adf1d3">综述</a></td></tr>
+</tbody></table></div>
+<h3>针对现有实现的改进顺序</h3>
+<ol>
+<li><strong>先测试分搏与球囊事件的作用。</strong>原有压力分搏和已有外部心搏门控各自保留。在启泵组再单独试一个工程改动：已到达的充气边沿标记该段增压，检查本搏是否因此被再次开启；同时记录被抑制的候选与可能漏掉的真实下一搏。独立心搏标记可以用于事后计数，只有已在当时到达的标记才可作在线输入。停泵组单独比较原始与门控，才能区分天然双峰与辅助压力的贡献。紧邻充气且形态被遮蔽的 DN 可以拒判。</li>
+<li><strong>固定分搏以后，比较三种外周阻力更新。</strong>保留固定 Rₚ、现有舒张末流量反馈、Jansen 式搏末压力匹配。Jansen 在模拟的舒张入口流量置零后前推压力，用搏末实测压力约束 Rₚ，避免将舒张增压段用于压力匹配。原文验证的是 SV，未报告这项改动的独立 DN 定位增益。对实时实验，待上一搏已结束才将新 Rₚ 用到下一搏；用完整本搏回算的结果单列为离线版本。舒张起点的选择和优化器都应写入对应版本。<a href="文献原文/2019_Jansen.pdf#page=2">Jansen §2.2 与图 1</a></li>
+<li><strong>在同一分搏、同一 Rₚ 规则下再比较模型结构。</strong>原线性三元作参照，分别加入 C(P)，再加入 Z₀(P) 与 C(P)。有年龄、性别或独立校准才运行相应个体化方案；缺项保留缺失状态。状态更新宜从储血量守恒推导。用合成已知流量检验数值，再按同一组真实搏比较时间差。Physiowise 的三搏离线结果在同一批搏独立出表，检查它究竟纠正了切迹还是仅使凹陷更明显。</li>
+</ol>
+<h3>一条压力曲线能约束哪些参数</h3>
+<p><strong>本项目推导与实测。</strong>当前线性模型中，若以同一个 k &gt; 0 将 Z₀ 与初始 Rₚ 放大 k 倍，将 C 缩小到 1/k，并把反馈增益乘 k²，则压力轨迹给出的流量变为 Q/k。因为阻抗与流量的乘积、RC 时间常数及相对峰值的比例均保持一致，负谷位置与 20% 下降穿越时刻也保持一致。这个推导针对当前分搏、初值和反馈形式；单独改变 Rₚ 或 C 可以移动点位。</p>
+<p>取 k = 0.5、2，四个启泵 BIN 的原始与 20 Hz 输入共做 16 次配对回放。每次全部事件的类型、搏号、位置、确认时间和原因均与相应基线一致，将流量乘回 k 后逐样本最大绝对差为 0。这说明单靠 DN 时间无法从这些等价解中选出真实的绝对流量尺度。优先比较能改变相位、时间常数和分搏的改动。<a href="对照基线/核对记录.json">逐文件复算结果</a></p>
+</section>
+<section id="comparison"><h2>保留的对照与下一轮记录方式</h2>
+<p>已将当时的 WK3 Python 源码、PythonWeb 相关实现、回放脚本、原有结果和滤波输入封存为 53 个文件。六篇新增原文和已有三份本地文献另有 SHA-256。新研究行保留“待实现”“缺输入”或“仅作评价依据”等状态。当前新增的实测项目仅为上述参数缩放回放。<a href="对照基线/WK3_20261201.zip">基线快照</a> · <a href="对照基线/核对记录.json">指纹与复算记录</a></p>
+<div class="scroll"><table><thead><tr><th>比较对象</th><th>固定条件与应保留的结果</th></tr></thead><tbody>
+<tr><td>原有 IEM、线性 WK、分搏及预测阈值</td><td>保留 PythonWeb 无标记与有充放气标记两条入口分支、线性 WK 的纯压力和外部心搏门控、绝对/相对上升支门限及 0%、20%、40% 穿越设置。保存默认设置已跑的结果；其余配置单列待比较。带标记的时序判断接口另存，其输出用于解释充放气。</td></tr>
+<tr><td>数据与预处理</td><td>MGH043 有停泵和复泵双边界，MGH055 只有停泵记载且存在显著双峰，作为补充。四个 BIN 以实测充放气边沿运行辅助分支。每种方法均保留原始与因果 20 Hz 两路。采样率、压力测点、计分窗口、预热与边界对同组方法固定。原有混合 MGH 回放单列历史资料。</td></tr>
+<tr><td>DN 定位</td><td>按独立心搏范围列 0 / 1 / 多个候选、拒判及原因。在有独立可判读标注的搏上计算带符号误差、绝对误差、中位数及分位数，配以漏报、额外报点与覆盖率。三搏重建和利用下一搏边界的版本可参加定位比较，记录所需未来样本。</td></tr>
+<tr><td>本搏提前预测</td><td>在同一原始采样轴保存候选位置、确认时刻及预测实际发出时刻。用独立参照减预测发出时刻，报告提前、过晚、漏报和重复提示；无独立参照时只报告相对于明确指定的算法特征的差值。禁止用未来充气点、下一搏起点或回算的 Rₚ 提前回填。硬件充放气边沿仅表示设备事件。</td></tr>
+<tr><td>避免把压力拟合优度当成检测准确率</td><td>先固定比较条件，每轮只改一个因素。若参数需要估计，按患者或独立记录分开估计与评价，保留拟合失败和不可判读搏。有同步独立流量才比较流量波形，有独立 SV 才比较 SV。保存每种方法的配置、输入、输出和失败原因，便于在相同窗口重放。</td></tr>
+</tbody></table></div>
+</section>
+</main></body></html>

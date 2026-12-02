@@ -1,0 +1,23 @@
+# Generated validation outputs and frozen baseline snapshots (keep repo code-only)
+validation/
+对照基线/
+
+# Papers and PDFs
+文献原文/
+*.pdf
+
+# Virtual environments and Python caches
+.repro-env/
+.venv/
+venv/
+env/
+.conda/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# Upstream third-party author repositories (cloned separately)
+author_sources/
