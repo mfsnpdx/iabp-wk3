@@ -1,0 +1,89 @@
+--- a/unified_sqi.py
++++ b/unified_sqi.py
+@@ -167,7 +167,7 @@
+     duration_sec = len(signal) / fs
+     out = (n_dia < 2) or (n_dia < duration_sec / 5.0) or (n_dia > duration_sec * 10.0)
+     dia = sorted(list(set(dia)))
+-    return out, np.array(dia)
++    return out or len(dia) < 2, np.array(dia)
+ 
+ 
+ # =============================================================================
+@@ -197,9 +197,8 @@
+     else:
+         sis = np.argmax(period[: int(2 * n / 3)])
+ 
+-    d2 = _movmean_convolve(np.diff(d), int(fs / 50))
+-    end = min(sis, len(d2))
+-    peaks = np.where((d2[: end - 1] > 0) & (d2[1:end] <= 0))[0] + 1
++    d2 = _movmean_convolve(np.diff(d), int(fs / 50))[:sis]
++    peaks = np.where((d2[:-1] > 0) & (d2[1:] <= 0))[0] + 1
+     if len(peaks) > 0:
+         p = peaks[0]
+         w = int(fs / 100)
+@@ -217,7 +216,8 @@
+         p0 = peaks[0] + np.argmin(d[peaks[0]:peaks[1]])
+     else:
+         d2_diff = np.diff(d)
+-        shos = np.where((d2_diff[infl1:sis - 1] > 0) & (d2_diff[infl1 + 1:sis] <= 0))[0] + infl1
++        section = d2_diff[infl1:sis]
++        shos = np.where((section[:-1] > 0) & (section[1:] <= 0))[0] + infl1
+         if len(shos) > 0:
+             infl2 = shos[0]
+             p0 = infl1 + np.argmin(d2_diff[infl1:infl2]) if infl1 < infl2 else infl1
+@@ -261,6 +261,9 @@
+         elif pb != pc: p1, p2 = pb, pc
+         else: p2 = pc
+ 
++    # Overlapping searches can invert the refined peaks. Do not swap them.
++    if (p1 > 0 and p1 < sis) or (p2 > 0 and p2 < (p1 or sis)):
++        return None
+     a = sis
+     if p1 > 0:
+         o1 = a + np.argmin(period[a:p1 + 1])
+@@ -269,8 +272,12 @@
+         o2 = a + np.argmin(period[a:p2 + 1])
+ 
+     if p1 == 0 and p2 == 0:
+-        d2_fallback = _movmean_convolve(np.diff(d[sis:int(0.7*n)]), int(fs/50))
++        tail = d[sis:int(0.7*n)]
++        if len(tail) < 2:
++            return None
++        d2_fallback = _movmean_convolve(np.diff(tail), int(fs/50))
+         shos = np.where((d2_fallback[:-1] > 0) & (d2_fallback[1:] <= 0))[0] + sis
++        shos = shos[shos < n]
+         shos = shos[period[shos] > 0.3]
+         if len(shos) > 0:
+             if len(shos) > 1:
+@@ -455,7 +462,8 @@
+     # Other (4)
+     noise = np.sum(np.abs(np.diff(period_w))) / len(period_w)
+     d = abs(period_w[0] - period_w[-1])
+-    integ = np.trapz(period_w) / 100
++    integrate = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
++    integ = integrate(period_w) / 100
+ 
+     feat = np.concatenate([feat_td, feat_wave, feat_stat, [noise], [d], [integ], [categ]])
+     return feat
+@@ -527,7 +535,10 @@
+     m_subset = means[i, :]
+     s_subset = stds[i, :]
+ 
+-    diff_val = np.abs(f_subset - m_subset) / s_subset - 2.0
++    # Template columns 9 and 10 have zero weight and can have zero spread.
++    # Skip the unused divisions, including 0/0, even under seterr(raise).
++    diff_val = np.divide(np.abs(f_subset - m_subset), s_subset,
++                         out=np.zeros_like(s_subset), where=s_subset != 0) - 2.0
+     diff_val[np.isnan(diff_val)] = 0.0
+     Feat_diff[:30] = np.maximum(0.0, diff_val)
+ 
+@@ -554,6 +565,9 @@
+         return 0.0, feat, [], np.zeros(10)
+         
+     points = find_dsnp_period(period, fs)
++    if points is None:
++        # Keep the period in the denominator. -1 stays missing after offsetting.
++        return 0.0, feat, [], np.full(10, -1, dtype=int)
+ 
+     has_p0 = points[1] > 0
+     c1 = 1 if points[3] > 0 else 0

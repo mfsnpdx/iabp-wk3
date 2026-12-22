@@ -1,0 +1,76 @@
+--- a/components/local_algorithm/native/abp_sqi.cpp
++++ b/components/local_algorithm/native/abp_sqi.cpp
+@@ -99,9 +99,11 @@
+     return out;
+ }
+ 
+-Signal convolvedMean(const Signal& x, int width) {
+-    if (x.empty()) throw std::runtime_error("v cannot be empty");
+-    const int n = static_cast<int>(x.size());
++// Same zero padding and centering as convolve(diff(x), ones(width)/width, "same").
++// Telescope the sum so a flat span gives exact zero on every backend.
++Signal meanDifference(const Signal& x, int width) {
++    const int n = static_cast<int>(x.size()) - 1;
++    if (n < 1) return {};
+     const int first = (std::min(n, width) - 1) / 2;
+     const int count = std::max(n, width);
+     const double scale = 1.0 / width;
+@@ -109,19 +111,7 @@
+     for (int k = 0; k < count; ++k) {
+         const int t = k + first;
+         const int begin = std::max(0, t - width + 1), end = std::min(n, t + 1);
+-        const int alignedEnd = begin + (end - begin) / 4 * 4;
+-        // The pinned NumPy/OpenBLAS ARMv8 dot products use two independent
+-        // accumulators for groups of four, then fuse the scalar remainder.
+-        // Keep that order at zero crossings in periodLandmarks().
+-        double even = 0, odd = 0;
+-        int j = begin;
+-        for (; j < alignedEnd; j += 2) {
+-            even += x[j] * scale;
+-            odd += x[j+1] * scale;
+-        }
+-        double value = even + odd;
+-        for (; j < end; ++j) value = std::fma(x[j], scale, value);
+-        out[k] = value;
++        out[k] = (x[end] - x[begin]) * scale;
+     }
+     return out;
+ }
+@@ -193,14 +183,17 @@
+ std::optional<Points> periodLandmarks(const Signal& raw) {
+     const int n = static_cast<int>(raw.size());
+     const Signal x = normalized(raw);
+-    const Signal d = convolvedMean(difference(x), 50);
++    const Signal d = meanDifference(x, 50);
+     auto peaks = positiveTurns(d, 0, static_cast<int>(d.size()));
++    // The first turn used offset 1; the post-systolic search uses offset 0.
++    // Refining sis to the left must not make that turn eligible again.
++    const int afterFirst = peaks.empty() ? 0 : peaks.front();
+     const auto localPeak = [&](const Signal& signal, int center, int left, int right, int limit) {
+         return extremum(signal, center - left, std::min(center + right + 1, limit), true);
+     };
+     const int sis = peaks.empty() ? extremum(x, 0, 2*n/3, true) : localPeak(x, peaks[0], 50, 50, n);
+     const Signal derivative = difference(d);
+-    const Signal d2 = convolvedMean(derivative, 20);
++    const Signal d2 = meanDifference(d, 20);
+     peaks = positiveTurns(d2, 0, sis - 1);
+     int infl1 = 0, infl2 = 0, p0 = 0;
+     if (peaks.empty()) {
+@@ -219,7 +212,7 @@
+             if (p0 == infl1 || p0 == infl2) infl2 = p0 = 0;
+         }
+     }
+-    peaks = positiveTurns(d, sis + 2, static_cast<int>(d.size()), 0);
++    peaks = positiveTurns(d, std::max(sis + 2, afterFirst), static_cast<int>(d.size()), 0);
+     const int cut = std::max(static_cast<int>(0.8*n), 600);
+     peaks.erase(std::remove_if(peaks.begin(), peaks.end(), [&](int p) { return p > cut || x[p] <= 0.2; }), peaks.end());
+ 
+@@ -250,7 +243,7 @@
+     if (p1 == 0 && p2 == 0) {
+         const Signal tail = slice(d, sis, static_cast<int>(0.7*n));
+         if (tail.size() < 2) return std::nullopt;
+-        const Signal fallback = convolvedMean(difference(tail), 20);
++        const Signal fallback = meanDifference(tail, 20);
+         auto shoulders = positiveTurns(fallback, 0, static_cast<int>(fallback.size()), sis);
+         shoulders.erase(std::remove_if(shoulders.begin(), shoulders.end(), [&](int s) { return s >= n || x[s] <= 0.3; }), shoulders.end());
+         if (shoulders.size() > 1) {

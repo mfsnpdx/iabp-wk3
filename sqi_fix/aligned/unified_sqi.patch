@@ -1,0 +1,61 @@
+--- a/unified_sqi.py
++++ b/unified_sqi.py
+@@ -14,11 +14,14 @@
+     if w <= 1: return a
+     return uniform_filter1d(a, size=w, mode='nearest')
+ 
+-def _movmean_convolve(x, win):
+-    """用于 find_dsnp_period 中的差分平滑"""
++def _mean_difference(x, win):
++    """Centered zero-padded mean of diff(x), with exact zero on equal endpoints."""
+     win = max(int(win), 1)
+-    kernel = np.ones(win) / win
+-    return np.convolve(x, kernel, mode="same")
++    n = len(x) - 1
++    if n < 1:
++        return np.empty(0)
++    stop = np.arange(max(n, win)) + (min(n, win) - 1) // 2 + 1
++    return (x[np.minimum(n, stop)] - x[np.maximum(0, stop - win)]) * (1.0 / win)
+ 
+ def _movmean_loop(x, w):
+     """用于 check_period_quick 中的特定边界平滑逻辑"""
+@@ -186,8 +189,10 @@
+     if denom == 0: denom = 1
+     period = (period - period.min()) / denom
+ 
+-    d = _movmean_convolve(np.diff(period), int(0.05*fs))
++    d = _mean_difference(period, int(0.05*fs))
+     peaks = np.where((d[:-1] > 0) & (d[1:] <= 0))[0] + 1
++    # The second search uses offset 0. Do not reuse the first crossing.
++    after_first = peaks[0] if len(peaks) else 0
+     
+     if len(peaks) > 0:
+         p = peaks[0]
+@@ -197,7 +202,7 @@
+     else:
+         sis = np.argmax(period[: int(2 * n / 3)])
+ 
+-    d2 = _movmean_convolve(np.diff(d), int(fs / 50))[:sis]
++    d2 = _mean_difference(d, int(fs / 50))[:sis]
+     peaks = np.where((d2[:-1] > 0) & (d2[1:] <= 0))[0] + 1
+     if len(peaks) > 0:
+         p = peaks[0]
+@@ -224,7 +229,8 @@
+             if p0 == infl1 or p0 == infl2:
+                 infl2 = p0 = 0
+ 
+-    peaks = np.where((d[sis + 2:-1] > 0) & (d[sis + 3:] <= 0))[0] + sis + 2
++    start = max(sis + 2, after_first)
++    peaks = np.where((d[start:-1] > 0) & (d[start + 1:] <= 0))[0] + start
+     cut = max(int(0.8 * n), int(0.6 * fs))
+     peaks_valid = []
+     for pk in peaks:
+@@ -275,7 +281,7 @@
+         tail = d[sis:int(0.7*n)]
+         if len(tail) < 2:
+             return None
+-        d2_fallback = _movmean_convolve(np.diff(tail), int(fs/50))
++        d2_fallback = _mean_difference(tail, int(fs/50))
+         shos = np.where((d2_fallback[:-1] > 0) & (d2_fallback[1:] <= 0))[0] + sis
+         shos = shos[shos < n]
+         shos = shos[period[shos] > 0.3]

@@ -1,0 +1,61 @@
+--- a/components/local_algorithm/native/abp_sqi.cpp
++++ b/components/local_algorithm/native/abp_sqi.cpp
+@@ -5,6 +5,7 @@
+ #include <cmath>
+ #include <limits>
+ #include <numeric>
++#include <optional>
+ #include <stdexcept>
+ 
+ namespace iabp::local_algorithm::native {
+@@ -185,10 +186,11 @@
+     const double duration = n / static_cast<double>(fs);
+     invalid = dia.size() < 2 || dia.size() < duration / 5.0 || dia.size() > duration * 10.0;
+     sortUnique(dia);
++    if (dia.size() < 2) invalid = true;
+     return dia;
+ }
+ 
+-Points periodLandmarks(const Signal& raw) {
++std::optional<Points> periodLandmarks(const Signal& raw) {
+     const int n = static_cast<int>(raw.size());
+     const Signal x = normalized(raw);
+     const Signal d = convolvedMean(difference(x), 50);
+@@ -239,10 +241,16 @@
+         else if (pb != pc) { p1 = pb; p2 = pc; }
+         else p2 = pc;
+     }
++    // Overlapping searches can invert the refined peaks. Never swap or
++    // fabricate them. Only this period is unscorable, and stays in the mean.
++    if ((p1 > 0 && p1 < sis) || (p2 > 0 && p2 < (p1 > 0 ? p1 : sis)))
++        return std::nullopt;
+     if (p1 > 0) o1 = extremum(x, sis, p1 + 1, false);
+     if (p2 > 0) o2 = extremum(x, p1 > 0 ? p1 : sis, p2 + 1, false);
+     if (p1 == 0 && p2 == 0) {
+-        const Signal fallback = convolvedMean(difference(slice(d, sis, static_cast<int>(0.7*n))), 20);
++        const Signal tail = slice(d, sis, static_cast<int>(0.7*n));
++        if (tail.size() < 2) return std::nullopt;
++        const Signal fallback = convolvedMean(difference(tail), 20);
+         auto shoulders = positiveTurns(fallback, 0, static_cast<int>(fallback.size()), sis);
+         shoulders.erase(std::remove_if(shoulders.begin(), shoulders.end(), [&](int s) { return s >= n || x[s] <= 0.3; }), shoulders.end());
+         if (shoulders.size() > 1) {
+@@ -254,7 +262,7 @@
+     }
+     if (p0 > 0 && p1 > 0) { p2 = p1; p1 = 0; o2 = o1; o1 = 0; s2 = 0; }
+     if (p0 > 0 && s1 > 0) { p2 = 0; o2 = o1; s2 = s1; s1 = 0; }
+-    return {infl1, p0, infl2, sis, o1, s1, p1, o2, s2, p2};
++    return Points{infl1, p0, infl2, sis, o1, s1, p1, o2, s2, p2};
+ }
+ 
+ bool failsQuickCheck(const Signal& x, const Points& p) {
+@@ -394,7 +402,9 @@
+ 
+ double scorePeriod(const Signal& period) {
+     if (period.size() < 270 || period.size() > 2400) return 0;
+-    const Points p = periodLandmarks(period);
++    const auto landmarks = periodLandmarks(period);
++    if (!landmarks) return 0;
++    const Points& p = *landmarks;
+     if (failsQuickCheck(period, p)) return 1;
+     const int category = p[1] > 0 ? 4 : (p[3] > 0) + (p[6] > 0) + (p[8] > 0 || p[9] > 0);
+     if (category == 0) return 0;
